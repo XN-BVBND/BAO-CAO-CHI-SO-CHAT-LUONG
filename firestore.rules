@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function daDangNhap() {
+      return request.auth != null;
+    }
+    // Danh sách email QLCL được vào "Khu QLCL – Tổng hợp & báo cáo" – sửa cho đúng khoa
+    function laQLCL() {
+      return daDangNhap()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+             'qlcl.khoaxn@gmail.com',
+             'truongkhoa@gmail.com'
+           ];
+    }
+
+    // Dữ liệu toàn khoa (danh mục, ngưỡng, tổng hợp, biểu mẫu): ai đăng nhập cũng đọc, chỉ QLCL ghi
+    match /tdcscl/{docId} {
+      allow read: if daDangNhap();
+      allow write: if laQLCL();
+    }
+
+    // Số liệu từng phòng: mọi tài khoản Google đã đăng nhập được nhập
+    match /tdcscl_phong/{phong} {
+      allow read: if daDangNhap();
+      allow write: if daDangNhap()
+        && phong in ['HHMD', 'TM', 'SH', 'VS', 'SHPT']
+        && request.resource.data.by == request.auth.token.email
+        && request.resource.data.json.size() < 900000;
+    }
+
+    // Chỉ để trang kiểm tra quyền QLCL – đọc được nghĩa là có quyền
+    match /tdcscl_quyen/{x} {
+      allow read: if laQLCL();
+      allow write: if false;
+    }
+  }
+}
